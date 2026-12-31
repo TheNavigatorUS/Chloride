@@ -24,12 +24,17 @@
 #ifdef PROFILE
 #pragma profile on
 #endif
-#define PA_REMAP_128_TO_160_ILLEGAL_NCR 1
+/*
+ * HTML numeric character references in the C1 range use the Windows-1252
+ * compatibility mapping.  Undefined Windows-1252 slots retain their C1
+ * control code points, as required by the HTML parsing rules.
+ */
+#define PA_REMAP_C1_NUMERIC_REFERENCES 1
 
 #define NOT_USED 0xfffd
 static uint16 PA_HackTable[] = {
-	NOT_USED,
-	NOT_USED,
+	0x20ac,  /* EURO SIGN */
+	0x0081,  /* UNDEFINED WINDOWS-1252 SLOT: KEEP C1 CONTROL */
 	0x201a,  /* SINGLE LOW-9 QUOTATION MARK */
 	0x0192,  /* LATIN SMALL LETTER F WITH HOOK */
 	0x201e,  /* DOUBLE LOW-9 QUOTATION MARK */
@@ -41,10 +46,10 @@ static uint16 PA_HackTable[] = {
 	0x0160,  /* LATIN CAPITAL LETTER S WITH CARON */
 	0x2039,  /* SINGLE LEFT-POINTING ANGLE QUOTATION MARK */
 	0x0152,  /* LATIN CAPITAL LIGATURE OE */
-	NOT_USED,
-	NOT_USED,
-	NOT_USED,
-	NOT_USED,
+	0x008d,  /* UNDEFINED WINDOWS-1252 SLOT: KEEP C1 CONTROL */
+	0x017d,  /* LATIN CAPITAL LETTER Z WITH CARON */
+	0x008f,  /* UNDEFINED WINDOWS-1252 SLOT: KEEP C1 CONTROL */
+	0x0090,  /* UNDEFINED WINDOWS-1252 SLOT: KEEP C1 CONTROL */
 	0x2018,  /* LEFT SINGLE QUOTATION MARK */
 	0x2019,  /* RIGHT SINGLE QUOTATION MARK */
 	0x201c,  /* LEFT DOUBLE QUOTATION MARK */
@@ -57,8 +62,8 @@ static uint16 PA_HackTable[] = {
 	0x0161,  /* LATIN SMALL LETTER S WITH CARON */
 	0x203a,  /* SINGLE RIGHT-POINTING ANGLE QUOTATION MARK */
 	0x0153,  /* LATIN SMALL LIGATURE OE */
-	NOT_USED,
-	NOT_USED,
+	0x009d,  /* UNDEFINED WINDOWS-1252 SLOT: KEEP C1 CONTROL */
+	0x017e,  /* LATIN SMALL LETTER Z WITH CARON */
 	0x0178   /* LATIN CAPITAL LETTER Y WITH DIAERESIS */
 };
 
@@ -463,7 +468,7 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 			(uint32) (len - 1), (uint32 *) esc_len, force );
 		*esc_len += 1;
 		
-#ifdef PA_REMAP_128_TO_160_ILLEGAL_NCR
+#ifdef PA_REMAP_C1_NUMERIC_REFERENCES
 		/* for some illegal, but popular usage */
 		if( unicode >= 0x0080 && unicode <= 0x009f )
 			unicode = PA_HackTable[ unicode - 0x0080 ];
