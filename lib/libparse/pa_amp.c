@@ -80,6 +80,7 @@ static PA_N2U PA_Name2Unicode[] = {
 	{"QUOT",	4,	0x0022 },
 	{"amp",		3,	0x0026 },
 	{"AMP",		3,	0x0026 },
+	{"apos",	4,	0x0027 },
 	{"lt",		2,	0x003c },
 	{"LT",		2,	0x003c },
 	{"gt",		2,	0x003e },
@@ -458,8 +459,8 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	len--;
 
 	/*
-	 * Ampersand followed by number sign specifies the decimal
-	 * value of the character to be placed here.
+	 * Ampersand followed by number sign specifies a decimal or
+	 * hexadecimal numeric character reference.
 	 */
 	if (*buf == '#')
 	{
@@ -511,10 +512,11 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 				 * otherwise
 				 *   We only treat it as name entity if it start from & and end with a ;
 				*/
-				if(((PA_Name2Unicode[cnt].unicode <= 256) &&
-				       (!XP_IS_ALPHA(*(buf + PA_Name2Unicode[cnt].len))) &&
-				       (!XP_IS_DIGIT(*(buf + PA_Name2Unicode[cnt].len)))
-				   ) || (';' == (*(buf + PA_Name2Unicode[cnt].len)))
+				if((((PA_Name2Unicode[cnt].unicode <= 256) &&
+				        (XP_STRNCMP(PA_Name2Unicode[cnt].NE, "apos", 5) != 0) &&
+				        (!XP_IS_ALPHA(*(buf + PA_Name2Unicode[cnt].len))) &&
+				        (!XP_IS_DIGIT(*(buf + PA_Name2Unicode[cnt].len)))
+				    ) || (';' == (*(buf + PA_Name2Unicode[cnt].len)))
 				) 
 				{
 					unicode = PA_Name2Unicode[cnt].unicode;
