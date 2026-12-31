@@ -395,7 +395,8 @@ pa_NumericCharacterReference(unsigned char *in, uint32 inlen, uint32 *inread,
 			*inread = inlen + 1;
 		else
 			*inread = 0;
-		return '?';
+		/* No digits means this is not a numeric character reference. */
+		return NOT_USED;
 	}
 
 	if (i >= inlen && !force)
@@ -534,7 +535,8 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	}
 
 
-	if( unicode == NOT_USED && !numeric_reference )
+	if( unicode == NOT_USED &&
+	    (!numeric_reference || *esc_len == 1) )
 	{
 		out[0] = 0;
 		return;
