@@ -338,40 +338,79 @@ uint16
 pa_NumericCharacterReference(unsigned char *in, uint32 inlen, uint32 *inread,
 	Bool force )
 {
-	unsigned char	b;
-	uint32		i;
-	uint32	ncr;
+	unsigned char b;
+	uint32 i;
+	uint32 ncr;
+	uint32 digit_start;
+	uint32 base;
+	Bool overflow;
 
-
-	for( i = 0; i < inlen; i++ ){
-		b = in[i];
-		if ((b < '0') || (b > '9'))  break;
+	/*
+	 * HTML numeric character references may be decimal (&#65;) or
+	 * hexadecimal (&#x41; / &#X41;).  Keep this routine bounded because
+	 * the legacy character conversion interface below accepts one
+	 * 16-bit code unit, not a full Unicode scalar value.
+	 */
+	base = 10;
+	i = 0;
+	if (inlen > 0 && (in[0] == 'x' || in[0] == 'X'))
+	{
+		base = 16;
+		i = 1;
 	}
-
-	if( i == 0 ){
-		*inread = 0;
-		return '?';
-	}
-
-	if( (i >= inlen) && (!force) ){
-		*inread = (inlen + 1);
-		return '?';
-	}
-	inlen = i;
-
+	digit_start = i;
 	ncr = 0;
-	for (i = 0; i < inlen; i++){
-		ncr = 10 * ncr + ( in[i] - '0' );
+	overflow = FALSE;
+
+	for (; i < inlen; i++)
+	{
+		uint32 digit;
+
+		b = in[i];
+		if (b >= '0' && b <= '9')
+			digit = (uint32)(b - '0');
+		else if (base == 16 && b >= 'a' && b <= 'f')
+			digit = (uint32)(b - 'a' + 10);
+		else if (base == 16 && b >= 'A' && b <= 'F')
+			digit = (uint32)(b - 'A' + 10);
+		else
+			break;
+
+		if (ncr > (0x10ffffUL - digit) / base)
+			overflow = TRUE;
+		else if (!overflow)
+			ncr = ncr * base + digit;
 	}
+
+	/* No digits: preserve an incomplete reference across input chunks. */
+	if (i == digit_start)
+	{
+		if (i == inlen && !force)
+			*inread = inlen + 1;
+		else
+			*inread = 0;
+		return '?';
+	}
+
+	if (i >= inlen && !force)
+	{
+		*inread = inlen + 1;
+		return '?';
+	}
+
 	*inread = i;
 
-	/* if it is an illegal NCR, then place the '?' instead of,
-		if it is an illegal NE, then treat is as plain text */
-	if( ncr & 0xffff0000 )	return '?';
+	/*
+	 * This legacy parser cannot encode supplementary-plane characters.
+	 * Replace invalid scalar values and values outside its 16-bit range
+	 * rather than overflowing or silently truncating them.
+	 */
+	if (overflow || ncr == 0 || ncr > 0xffff ||
+	    (ncr >= 0xd800 && ncr <= 0xdfff))
+		return 0xfffd;
 
 	return (uint16)ncr;
 }
-
 
 
 /*************************************
@@ -398,8 +437,10 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	uint16 unicode;
 	char val;
 	int32 cnt;
+	Bool numeric_reference;
 
 	*esc_len = 0;
+	numeric_reference = FALSE;
 	val = 0;
 
 	/* Navigator View->source does not support Unicode yet */
@@ -417,6 +458,7 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	 */
 	if (*buf == '#')
 	{
+		numeric_reference = TRUE;
 		unicode = pa_NumericCharacterReference((unsigned char *) (buf + 1),
 			(uint32) (len - 1), (uint32 *) esc_len, force );
 		*esc_len += 1;
@@ -486,7 +528,7 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	}
 
 
-	if( unicode == NOT_USED )
+	if( unicode == NOT_USED && !numeric_reference )
 	{
 		out[0] = 0;
 		return;
