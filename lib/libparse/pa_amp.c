@@ -470,7 +470,7 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 		*esc_len += 1;
 		
 #ifdef PA_REMAP_C1_NUMERIC_REFERENCES
-		/* for some illegal, but popular usage */
+		/* Apply the HTML Windows-1252 compatibility mapping. */
 		if( unicode >= 0x0080 && unicode <= 0x009f )
 			unicode = PA_HackTable[ unicode - 0x0080 ];
 #endif
@@ -512,12 +512,11 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 				 * otherwise
 				 *   We only treat it as name entity if it start from & and end with a ;
 				*/
-				if((((PA_Name2Unicode[cnt].unicode <= 256) &&
-				        (XP_STRNCMP(PA_Name2Unicode[cnt].NE, "apos", 5) != 0) &&
-				        (!XP_IS_ALPHA(*(buf + PA_Name2Unicode[cnt].len))) &&
-				        (!XP_IS_DIGIT(*(buf + PA_Name2Unicode[cnt].len)))
-				    ) || (';' == (*(buf + PA_Name2Unicode[cnt].len)))
-				) 
+				if (((PA_Name2Unicode[cnt].unicode <= 256) &&
+				     (XP_STRNCMP(PA_Name2Unicode[cnt].NE, "apos", 5) != 0) &&
+				     (!XP_IS_ALPHA(*(buf + PA_Name2Unicode[cnt].len))) &&
+				     (!XP_IS_DIGIT(*(buf + PA_Name2Unicode[cnt].len)))) ||
+				    (';' == (*(buf + PA_Name2Unicode[cnt].len))))
 				{
 					unicode = PA_Name2Unicode[cnt].unicode;
 					*esc_len = PA_Name2Unicode[cnt].len;
